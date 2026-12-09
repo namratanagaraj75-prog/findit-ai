@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+
+# Build outputs and test artifacts
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Local environment files and secrets
+.env
+.env.*
+!.env.example
+.npmrc
+secrets/
+credentials/
+*.key
+*.pem
+*-credentials.json
+service-account*.json
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+
+# Logs and local OS/editor files
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
