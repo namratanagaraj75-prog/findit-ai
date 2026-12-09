@@ -47,7 +47,7 @@ findit-ai/
 - **AI Matching:** Automated image and description matching agents (`server/agents/`) are planned and not implemented yet.
 - **Ownership Verification & Recovery:** Claim submission, private verification checks, and hand-off coordination workflows are not implemented yet.
 - **Report Management UI:** Viewing, editing, or withdrawing a user's own reports or drafts is not implemented yet.
-- **Deployment preparation:** Vercel and Railway configuration files, environment templates, and deployment instructions are included. The app has not been deployed.
+- **Deployment preparation:** The frontend is live on Vercel. Render configuration for the backend is in `render.yaml`; the backend still needs to be created from the Blueprint.
 
 ## Environment Variables
 
@@ -58,14 +58,14 @@ Copy `server/.env.example` to `server/.env`:
 - `SUPABASE_URL` — Your Supabase project URL (`https://<project-ref>.supabase.co`).
 - `SUPABASE_PUBLISHABLE_KEY` — Your Supabase publishable key (`sb_publishable_...`).
 - `CORS_ALLOWED_ORIGINS` — Comma-separated list of allowed frontend origins (e.g. `http://localhost:5173` locally, or `https://your-app.vercel.app` in production).
-- `NODE_ENV` — `development` locally, `production` on Railway.
-- `PORT` *(optional)* — Express server port (defaults to `3000`; Railway injects `PORT` automatically).
+- `NODE_ENV` — `development` locally, `production` on Render.
+- `PORT` *(optional)* — Express server port (defaults to `3000`; Render injects `PORT` automatically).
 
 ### Frontend (`client/.env.local`)
 Copy `client/.env.example` to `client/.env.local`:
 - `VITE_SUPABASE_URL` — Same Supabase project URL.
 - `VITE_SUPABASE_PUBLISHABLE_KEY` — Same Supabase publishable key (`sb_publishable_...`).
-- `VITE_API_BASE_URL` — Leave blank locally to use Vite's `/api` proxy; set to the Railway HTTPS origin (without a path) in Vercel, such as `https://your-service.up.railway.app`.
+- `VITE_API_BASE_URL` — Leave blank locally to use Vite's `/api` proxy; set to the Render HTTPS origin (without a path) in Vercel, such as `https://findit-ai-api.onrender.com`.
 - `VITE_API_PROXY_TARGET` — Local Vite proxy target, normally `http://localhost:3000`; do not set this in Vercel.
 
 ## Setup & Local Development
@@ -90,7 +90,7 @@ Copy `client/.env.example` to `client/.env.local`:
    ```
    Vite runs on `http://localhost:5173` and proxies `/api` requests to the URL in `VITE_API_PROXY_TARGET` (normally `http://localhost:3000`).
 
-## Deployment (Vercel + Railway + Supabase)
+## Deployment (Vercel + Render + Supabase)
 
 ### 1. Supabase (Database & Auth)
 1. Ensure `server/database/migrations/001_initial_schema.sql` has been applied to your Supabase database.
@@ -100,17 +100,10 @@ Copy `client/.env.example` to `client/.env.local`:
      - `https://your-app.vercel.app/**`
      - `http://localhost:5173/**` (for local development)
 
-### 2. Backend on Railway (`server/`)
-1. Create a new Railway service from your GitHub repository and set **Root Directory** to `server`.
-2. `server/railway.json` configures:
-   - Start command: `npm start`
-   - Healthcheck path: `/api/health`
-3. Set Railway environment variables:
-   - `NODE_ENV=production`
-   - `SUPABASE_URL=https://<project-ref>.supabase.co`
-   - `SUPABASE_PUBLISHABLE_KEY=sb_publishable_...`
-   - `CORS_ALLOWED_ORIGINS=https://your-app.vercel.app` (update once your Vercel domain is created)
-4. Generate a public Railway domain (e.g. `https://your-api.up.railway.app`) and verify `GET https://your-api.up.railway.app/api/health` returns `200 OK`.
+### 2. Backend on Render (`server/`)
+1. In Render, create a Blueprint from this GitHub repository. The root `render.yaml` defines the free Node web service, `server/` root, install/start commands, health check, production CORS origin, and Supabase environment variable prompts.
+2. Provide `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in Render when prompted. Keep the key in Render's environment settings; never add it to the repository.
+3. After the service deploys, verify `GET https://<render-service>.onrender.com/api/health` returns `200 OK`.
 
 ### 3. Frontend on Vercel (`client/`)
 1. Import the GitHub repository in Vercel and set **Root Directory** to `client`.
@@ -118,8 +111,8 @@ Copy `client/.env.example` to `client/.env.local`:
 3. Set Vercel environment variables:
    - `VITE_SUPABASE_URL=https://<project-ref>.supabase.co`
    - `VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...`
-   - `VITE_API_BASE_URL=https://your-api.up.railway.app`
-4. Deploy and confirm `CORS_ALLOWED_ORIGINS` on Railway and Supabase **Site URL / Redirect URLs** match the deployed Vercel URL.
+   - `VITE_API_BASE_URL=https://<render-service>.onrender.com`
+4. Redeploy the Vercel frontend after setting `VITE_API_BASE_URL`. Confirm Render's `CORS_ALLOWED_ORIGINS` and Supabase **Site URL / Redirect URLs** match the deployed Vercel URL.
 
 ## Verification Commands
 
