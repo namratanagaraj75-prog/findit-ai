@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import test from 'node:test';
 import app from '../app.js';
+import { createCorsMiddleware, getAllowedCorsOrigins } from '../middleware/cors.js';
 import {
   createAndPublishReport,
   HttpError,
@@ -445,6 +446,76 @@ test('GET /api/reports is publicly accessible without authentication and validat
     assert.equal(response.status, 400);
     const body = await response.json();
     assert.equal(body.error.message, 'Report type must be either "lost" or "found".');
+  } finally {
+    await new Promise((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
+  }
+});
+
+test('GET /api/health returns 200 ok status for healthchecks', async () => {
+  const server = http.createServer(app);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+  try {
+    const { port } = server.address();
+    const response = await fetch(`http://127.0.0.1:${port}/api/health`);
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.status, 'ok');
+    assert.equal(body.service, 'findit-ai-api');
+    assert.ok(['configured', 'missing'].includes(body.checks?.supabase));
+  } finally {
+    await new Promise((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
+  }
+});
+
+test('CORS middleware enforces allowed origins in production and handles preflight', async () => {
+  const prodOrigins = getAllowedCorsOrigins({
+    NODE_ENV: 'production',
+    CORS_ALLOWED_ORIGINS: 'https://findit-ai.vercel.app/, https://custom.example.com',
+  });
+  assert.deepEqual([...prodOrigins], ['https://findit-ai.vercel.app', 'https://custom.example.com']);
+
+  const emptyProdOrigins = getAllowedCorsOrigins({ NODE_ENV: 'production' });
+  assert.equal(emptyProdOrigins.size, 0);
+
+  const middleware = createCorsMiddleware({
+    NODE_ENV: 'production',
+    CORS_ALLOWED_ORIGINS: 'https://findit-ai.vercel.app',
+  });
+
+  const expressModule = await import('express');
+  const testApp = expressModule.default();
+  testApp.use(middleware);
+  testApp.get('/ping', (_req, res) => res.json({ ok: true }));
+
+  const server = http.createServer(testApp);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+  try {
+    const { port } = server.address();
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    const preflightAllowed = await fetch(`${baseUrl}/ping`, {
+      method: 'OPTIONS',
+      headers: { Origin: 'https://findit-ai.vercel.app' },
+    });
+    assert.equal(preflightAllowed.status, 204);
+    assert.equal(preflightAllowed.headers.get('access-control-allow-origin'), 'https://findit-ai.vercel.app');
+
+    const getAllowed = await fetch(`${baseUrl}/ping`, {
+      headers: { Origin: 'https://findit-ai.vercel.app' },
+    });
+    assert.equal(getAllowed.status, 200);
+    assert.equal(getAllowed.headers.get('access-control-allow-origin'), 'https://findit-ai.vercel.app');
+
+    const getBlocked = await fetch(`${baseUrl}/ping`, {
+      headers: { Origin: 'https://evil.example.com' },
+    });
+    assert.equal(getBlocked.status, 403);
+    assert.equal(getBlocked.headers.get('access-control-allow-origin'), null);
+
+    const noOrigin = await fetch(`${baseUrl}/ping`);
+    assert.equal(noOrigin.status, 200);
   } finally {
     await new Promise((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
   }

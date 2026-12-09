@@ -1,3 +1,5 @@
+import { apiRequest } from './api.js';
+
 export const REPORT_CATEGORIES = [
   'Electronics',
   'Personal items',
@@ -20,7 +22,7 @@ export async function fetchPublicReports({
   params.set('page', String(page));
   params.set('limit', String(limit));
 
-  const response = await fetch(`/api/reports?${params.toString()}`, {
+  const response = await apiRequest(`/api/reports?${params.toString()}`, {
     method: 'GET',
     signal,
   });
@@ -52,11 +54,11 @@ export async function fetchPublicReports({
 export async function submitItemReport({ kind, payload, accessToken }) {
   const endpoint = kind === 'found' ? '/api/reports/found' : '/api/reports/lost';
 
-  const response = await fetch(endpoint, {
+  const response = await apiRequest(endpoint, {
     method: 'POST',
+    accessToken,
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${accessToken}`,
     },
     body: JSON.stringify(payload),
   });
